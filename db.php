@@ -1,20 +1,22 @@
 <?php
-define('DB_PATH', __DIR__ . '/batcomputer.db');
+define('DB_HOST', 'auth-db941.hstgr.io');
+define('DB_NAME', 'u237055794_team01');
+define('DB_USER', 'u237055794_team01');
+define('DB_PASS', '!3~/^8!yFbZ');
 
 function getPDO(): PDO
 {
     static $pdo = null;
 
     if ($pdo === null) {
-        $dsn = 'sqlite:' . DB_PATH;
+        $dsn = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4';
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ];
 
-        $pdo = new PDO($dsn, null, null, $options);
-        $pdo->exec('PRAGMA journal_mode=WAL;');
+        $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
     }
 
     return $pdo;
@@ -23,11 +25,11 @@ function getPDO(): PDO
 function createUsersTableIfNotExists(PDO $pdo): void
 {
     $sql = "CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        password TEXT NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-    )";
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        username VARCHAR(50) NOT NULL UNIQUE,
+        password VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
     $pdo->exec($sql);
 }

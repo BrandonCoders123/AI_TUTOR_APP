@@ -17,7 +17,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && !empty($_POST['question'])) {
     
     // Your Groq API Credentials
     $apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
-    $apiKey = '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'; // Use your real key here
+    $apiKey = getenv('API_KEY') ?: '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';
 
     $postData = json_encode([
         'model' => 'llama-3.1-8b-instant',

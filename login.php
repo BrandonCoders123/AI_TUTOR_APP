@@ -1,51 +1,45 @@
 <?php
 session_start();
+require_once 'db.php';
 
-if (isset($_SESSION["loggedin"]) && $_SESSION["loggedin"] === true) {
-    header("location: index.php");
+if (isset($_SESSION['loggedin']) && $_SESSION['loggedin'] === true) {
+    header('location: index.php');
     exit;
 }
 
-$login_err = "";
+$login_err = '';
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
-        // Connect to the exact same SQLite file
-        $pdo = new PDO('sqlite:batcomputer.db');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo = getPDO();
+        createUsersTableIfNotExists($pdo);
 
-        $username = trim($_POST["username"]);
-        $password = trim($_POST["password"]);
+        $username = trim($_POST['username'] ?? '');
+        $password = trim($_POST['password'] ?? '');
 
-        $sql = "SELECT id, username, password FROM users WHERE username = :username";
+        $sql = 'SELECT id, username, password FROM users WHERE username = :username LIMIT 1';
         $stmt = $pdo->prepare($sql);
-        $stmt->bindParam(":username", $username, PDO::PARAM_STR);
+        $stmt->bindValue(':username', $username, PDO::PARAM_STR);
         $stmt->execute();
 
-        if ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
-            $hashed_password = $row["password"];
-            
-            if (password_verify($password, $hashed_password)) {
-                session_regenerate_id();
-                $_SESSION["loggedin"] = true;
-                $_SESSION["id"] = $row["id"];
-                $_SESSION["username"] = $row["username"];
-                
-                header("location: index.php");
-                exit;
-            } else {
-                $login_err = "Invalid username or password.";
-            }
-        } else {
-            $login_err = "Invalid username or password.";
+        $row = $stmt->fetch();
+
+        if ($row && password_verify($password, $row['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['loggedin'] = true;
+            $_SESSION['id'] = $row['id'];
+            $_SESSION['username'] = $row['username'];
+
+            header('location: index.php');
+            exit;
         }
-    } catch(PDOException $e) {
-        // If they try to log in before registering, the file won't exist yet
-        $login_err = "Database offline. Have you registered an account yet?";
+
+        $login_err = 'Invalid username or password.';
+    } catch (PDOException $e) {
+        $login_err = 'Database connection failed. Check db.php credentials and database name.';
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -67,10 +61,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="login-box">
         <h2 style="color: #ffd700; margin-top: 0; letter-spacing: 2px; text-transform: uppercase;">Restricted Access</h2>
         <p style="font-size: 12px; color: #888; margin-bottom: 25px;">Identify yourself.</p>
-        
-        <?php 
-        if(!empty($login_err)) echo '<div class="error">' . $login_err . '</div>';
-        ?>
+
+        <?php if (!empty($login_err)) echo '<div class="error">' . htmlspecialchars($login_err) . '</div>'; ?>
 
         <form action="" method="post">
             <input type="text" name="username" placeholder="Username" required autocomplete="off">

@@ -1,61 +1,56 @@
 <?php
 session_start();
+require_once 'db.php';
 
-if(isset($_SESSION["loggedin"]) && $_SESSION["loggedin"] === true){
-    header("location: index.php");
+if (isset($_SESSION['loggedin']) && $_SESSION['loggedin'] === true) {
+    header('location: index.php');
     exit;
 }
 
-$username_err = $password_err = $register_success = "";
+$username_err = '';
+$password_err = '';
+$register_success = '';
 
-if($_SERVER["REQUEST_METHOD"] == "POST"){
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
-        // Connect to (or create) the SQLite database file
-        $pdo = new PDO('sqlite:batcomputer.db');
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo = getPDO();
+        createUsersTableIfNotExists($pdo);
 
-        // Automatically create the users table if this is the first time running
-        $pdo->exec("CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT NOT NULL UNIQUE,
-            password TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )");
+        $username = trim($_POST['username'] ?? '');
+        $password = trim($_POST['password'] ?? '');
 
-        $username = trim($_POST["username"]);
-        $password = trim($_POST["password"]);
+        if ($username === '') {
+            $username_err = 'Username is required.';
+        } elseif (strlen($username) < 3) {
+            $username_err = 'Username must be at least 3 characters.';
+        }
 
-        // Check if username already exists
-        $sql = "SELECT id FROM users WHERE username = :username";
-        $stmt = $pdo->prepare($sql);
-        $stmt->bindParam(":username", $username, PDO::PARAM_STR);
-        $stmt->execute();
+        if ($password === '') {
+            $password_err = 'Password is required.';
+        } elseif (strlen($password) < 6) {
+            $password_err = 'Password must be at least 6 characters.';
+        }
 
-        if($stmt->fetchColumn()){
-            $username_err = "This alias is already taken.";
-        } else {
-            // Insert the new user into the database
-            $sql = "INSERT INTO users (username, password) VALUES (:username, :password)";
-            $stmt = $pdo->prepare($sql);
-            
-            // Hash the password for maximum security
-            $param_password = password_hash($password, PASSWORD_DEFAULT);
-            
-            $stmt->bindParam(":username", $username, PDO::PARAM_STR);
-            $stmt->bindParam(":password", $param_password, PDO::PARAM_STR);
-            
-            if($stmt->execute()){
-                $register_success = "Clearance granted. You may now log in.";
+        if ($username_err === '' && $password_err === '') {
+            $check = $pdo->prepare('SELECT id FROM users WHERE username = :username LIMIT 1');
+            $check->bindValue(':username', $username, PDO::PARAM_STR);
+            $check->execute();
+
+            if ($check->fetch()) {
+                $username_err = 'This alias is already taken.';
             } else {
-                $username_err = "System failure. Try again.";
+                $insert = $pdo->prepare('INSERT INTO users (username, password) VALUES (:username, :password)');
+                $insert->bindValue(':username', $username, PDO::PARAM_STR);
+                $insert->bindValue(':password', password_hash($password, PASSWORD_DEFAULT), PDO::PARAM_STR);
+                $insert->execute();
+                $register_success = 'Clearance granted. You may now log in.';
             }
         }
-    } catch(PDOException $e) {
-        $username_err = "Vault Error: " . $e->getMessage();
+    } catch (PDOException $e) {
+        $username_err = 'Database connection failed. Check db.php credentials and database name.';
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -78,10 +73,11 @@ if($_SERVER["REQUEST_METHOD"] == "POST"){
     <div class="login-box">
         <h2 style="color: #ffd700; margin-top: 0; letter-spacing: 2px; text-transform: uppercase;">New Operative</h2>
         <p style="font-size: 12px; color: #888; margin-bottom: 25px;">Create your credentials.</p>
-        
-        <?php 
-        if(!empty($username_err)) echo '<div class="error">' . $username_err . '</div>';
-        if(!empty($register_success)) echo '<div class="success">' . $register_success . '</div>';
+
+        <?php
+        if (!empty($username_err)) echo '<div class="error">' . htmlspecialchars($username_err) . '</div>';
+        if (!empty($password_err)) echo '<div class="error">' . htmlspecialchars($password_err) . '</div>';
+        if (!empty($register_success)) echo '<div class="success">' . htmlspecialchars($register_success) . '</div>';
         ?>
 
         <form action="" method="post">
@@ -89,7 +85,7 @@ if($_SERVER["REQUEST_METHOD"] == "POST"){
             <input type="password" name="password" placeholder="Create Password" required>
             <button type="submit">Create Account</button>
         </form>
-        
+
         <a href="login.php" class="link">Already have clearance? Log in here.</a>
     </div>
 </body>

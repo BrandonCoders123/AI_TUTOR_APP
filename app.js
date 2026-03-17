@@ -28,6 +28,15 @@ askButton.addEventListener('click', async () => {
         });
 
         const data = await response.json();
+        // Extract token usage
+        const inboundTokens = data.usage?.prompt_tokens || 0;
+        const outboundTokens = data.usage?.completion_tokens || 0;
+        const totalTokens = data.usage?.total_tokens || 0;
+
+        // Display tokens
+        document.getElementById('inboundTokens').innerText = inboundTokens;
+        document.getElementById('outboundTokens').innerText = outboundTokens;
+        document.getElementById('totalTokens').innerText = totalTokens;
 
         // Display the result (Adjust this path based on the API's exact JSON structure)
         if (data.choices && data.choices.length > 0) {
